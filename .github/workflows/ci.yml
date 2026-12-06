@@ -1,0 +1,55 @@
+name: ci
+
+# Independent proof of reproducibility: every push builds the pinned container on a
+# clean GitHub runner, runs the full test suite, and runs a reduced evaluation.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build pinned image
+        run: docker build -t yubi-mm-agent:ci .
+
+      - name: Test suite (unit, edge-case, property-based, stateful invariants)
+        run: docker run --rm yubi-mm-agent:ci python -m pytest
+
+      - name: Reduced out-of-sample evaluation (fails on any invariant violation)
+        run: |
+          mkdir -p reports-ci
+          docker run --rm -v "$PWD/reports-ci:/app/reports" yubi-mm-agent:ci \
+            python -m mm_agent evaluate --seeds 3 --steps 1500 --stress-steps 1000
+
+      - name: Upload evaluation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: evaluation-report
+          path: reports-ci/
+
+  native:
+    # The same code and lockfile outside Docker, on the supported Python versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install hash-locked test dependencies
+        run: pip install --require-hashes --no-deps -r requirements.lock
+      - name: Test suite
+        env:
+          HYPOTHESIS_PROFILE: ci
+        run: python -m pytest
