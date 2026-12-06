@@ -2,7 +2,7 @@
 **Candidate Name:** Veer Pratap Singh
 **Institution & Roll Identifier:** VIT-AP | 23BCE7453
 **GitHub Repository Link:** https://github.com/VeerDev-hub/yubi-challenge-adversarial-mm
-**Target Commit Hash:** [SHA]
+**Target Commit Hash:** 62bf1b371abf67e113ea021aa4763a409f910620
 
 ### 1. Problem Definition
 Quote two-sided markets and earn the spread from uninformed flow, without being bled by counterparties who know more (informed traders), act faster (snipers), or fake the book (spoofers). The agent sees only the book, the tape and its own fills. Risk limits must hold under any input.
