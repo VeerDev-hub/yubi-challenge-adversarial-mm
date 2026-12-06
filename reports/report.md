@@ -1,6 +1,6 @@
 # Evaluation report
 
-Seeds `10000..10007` (n=8, out-of-sample), 3000 ticks per episode, 2 workers, Python 3.12.7, wall time 41.6s. PnL in tick·lots (1 tick·lot = 1 currency unit).
+Seeds `10000..10007` (n=8, out-of-sample), 3000 ticks per episode, 2 workers, Python 3.12.7, wall time 42.7s. PnL in tick·lots (1 tick·lot = 1 currency unit).
 
 ## Invariants
 
@@ -54,6 +54,6 @@ Seeds `10000..10007` (n=8, out-of-sample), 3000 ticks per episode, 2 workers, Py
 
 ## Performance
 
-- Agent decision latency (all runs): p50 **41.7 µs**, p99 **127.5 µs**, p99.9 **361.6 µs**
-- Stress workload (3000 ticks, 5× flow): **86,824 msgs/s** through the full simulator, agent p99 **108.3 µs**
-- Raw order-book microbenchmark: **149,997 ops/s** (random submit/cancel/match mix)
+- Agent decision latency (all runs): p50 **42.4 µs**, p99 **145.2 µs**, p99.9 **422.3 µs**
+- Stress workload (3000 ticks, 5× flow): **83,717 msgs/s** through the full simulator, agent p99 **107.2 µs**
+- Raw order-book microbenchmark: **148,078 ops/s** (random submit/cancel/match mix)
