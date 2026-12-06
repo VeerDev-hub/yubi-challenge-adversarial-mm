@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools==75.6.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mm-agent"
+version = "1.0.0"
+description = "Adversarially robust automated market-making agent with an exact-ledger CLOB simulator"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = []  # runtime is Python standard library only
+
+[project.optional-dependencies]
+test = [
+    "pytest==8.3.4",
+    "hypothesis==6.122.3",
+    "attrs==26.1.0",
+    "iniconfig==2.3.1",
+    "packaging==26.4",
+    "pluggy==1.7.0",
+    "sortedcontainers==2.4.0",
+]
+
+[project.scripts]
+mm-agent = "mm_agent.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q -p no:cacheprovider"
