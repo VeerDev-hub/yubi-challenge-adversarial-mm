@@ -271,3 +271,20 @@ Each change below was driven by a measured failure on the **development seeds (0
 | R4 | Symmetric toxicity widening + size cut | Adverse selection per lot was unchanged (0.55 vs 0.57); only volume fell | Asymmetric widening by flow direction. The grid search (`scripts/tune.py`, dev seeds, risk-adjusted objective) found that any size cut lost more spread than it saved, so `tox_size_cut = 0`. |
 
 **Net result (out-of-sample).** The adaptive agent beats the naive MM with significance in almost every scenario. Against plain A-S it gives up 0–4% PnL in exchange for higher Sharpe and lower drawdown. That premium is the cost of the defences, and it is reported, not hidden. See `reports/report.md`.
+
+---
+
+## 13. Second iteration: experiments and outcomes
+
+The goals were to (a) improve head-to-head competitiveness and (b) explain the volatile-scenario Sharpe gap seen at n = 8. Every candidate was A/B tested on development seeds with paired CIs and shipped only if it helped. The harness is the same one `scripts/tune.py` uses.
+
+| Candidate | Hypothesis | Result | Decision |
+|---|---|---|---|
+| Cap the OFI lean (`alpha_max_ticks`) | A σ-scaled lean overshoots in the high-vol regime | Ablation showed `use_alpha=False` lifts volatile Sharpe, but every cap value was within noise across scenarios | Not shipped |
+| No quote-pull on sweeps (`shock_pull_on_sweep=False`) | Whale sweeps are uninformed; the post-sweep thin book is the most profitable moment to quote | PnL up, Sharpe significantly down in whale and mixed_adversarial | Off by default (tournament switch) |
+| Two-level ladder (`ladder_levels=2`) | A deeper level captures sweep flow at better prices, and helps in head-to-head where the competitor holds the touch | Isolated PnL up, but head-to-head PnL significantly down (−8.5k): deeper resting size absorbs the naive agent's inventory dumps | Off by default (tournament switch) |
+| 32-seed out-of-sample run | The n = 8 volatile gap (−0.51 Sharpe) is noise | Confirmed: +0.42 at n = 32. Sharpe beats plain A-S in 8/8 isolated scenarios (5 significant) | `reports/extended/` |
+
+**Takeaway for the defence.** The undercut war in head-to-head is structural. An agent that prices adverse selection into its required edge always yields the touch to one that does not. Each tool tested to "win" the touch converted protection into variance, so the agent instead competes on drawdown: −6.4k vs plain A-S head-to-head, significant.
+
+The shock detector now records whether it fired on a *jump* or a *sweep* (`last_kind`), and the multi-level order diff (`reconcile_levels`) preserves queue priority per level. Both are covered by tests.
