@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 from ..core.types import Action, CancelAll, MarketView, Side
 from .config import MMConfig, RiskConfig
-from .order_manager import reconcile
+from .order_manager import reconcile, reconcile_levels
 from .quoting import QuoteInputs, TargetQuotes, compute_quotes
 from .risk import RiskManager
 from .signals import (
@@ -140,7 +140,9 @@ class AdaptiveMarketMaker:
 
         # --- shock handling: pull quotes for a few ticks right after a jump
         shock_int = self.shock.intensity if cfg.use_shock else 0.0
-        if cfg.use_shock and self.shock.remaining > cfg.shock_cooldown - cfg.shock_pull_ticks:
+        if cfg.use_shock and self.shock.remaining > cfg.shock_cooldown - cfg.shock_pull_ticks and (
+            cfg.shock_pull_on_sweep or self.shock.last_kind == "jump"
+        ):
             self.telemetry.pulled_ticks += 1
             self.last_quotes = None
             target_bid: tuple[int | None, int] = (None, 0)
@@ -163,7 +165,11 @@ class AdaptiveMarketMaker:
         if self.risk.halted:
             target_bid, target_ask = self._reduce_only_targets(view, target_bid, target_ask)
 
-        actions = reconcile(view.open_orders, target_bid, target_ask, cfg.requote_size_tolerance)
+        if cfg.ladder_levels > 1 and self.last_quotes is not None and not self.risk.halted:
+            bids, asks = self._ladder(target_bid, target_ask, self.last_quotes)
+            actions = reconcile_levels(view.open_orders, bids, asks, cfg.requote_size_tolerance)
+        else:
+            actions = reconcile(view.open_orders, target_bid, target_ask, cfg.requote_size_tolerance)
         return self.risk.check(view, actions, ref).approved
 
     # ------------------------------------------------------------------ helpers
@@ -214,6 +220,25 @@ class AdaptiveMarketMaker:
         if bpx is not None and bpx < 1:
             bpx = None
         return (bpx, bsz), (apx, asz)
+
+    def _ladder(self, bid, ask, tq: TargetQuotes):
+        """Touch level plus deeper levels spaced by a multiple of the model half-spread.
+        Deeper levels inherit the touch level's inventory-aware size scaling, and the risk
+        gate still bounds the worst case over *all* levels (I1)."""
+        cfg = self.cfg
+        bids = [bid] if bid[0] is not None and bid[1] > 0 else []
+        asks = [ask] if ask[0] is not None and ask[1] > 0 else []
+        gb = max(1, round(cfg.ladder_gap_mult * tq.half_spread_bid))
+        ga = max(1, round(cfg.ladder_gap_mult * tq.half_spread_ask))
+        for k in range(1, cfg.ladder_levels):
+            if bids:
+                px = bid[0] - k * gb
+                sz = max(1, int(bid[1] * cfg.ladder_size_mult))
+                if px >= 1:
+                    bids.append((px, sz))
+            if asks:
+                asks.append((ask[0] + k * ga, max(1, int(ask[1] * cfg.ladder_size_mult))))
+        return bids, asks
 
     @staticmethod
     def _reduce_only_targets(view, bid, ask):

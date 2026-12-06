@@ -75,3 +75,22 @@ def test_scenario_parameters_are_randomised_per_seed():
 def test_unknown_scenario_rejected():
     with pytest.raises(ValueError):
         build("nope", 1, 10)
+
+
+@pytest.mark.parametrize("overrides", [
+    {"ladder_levels": 3, "ladder_gap_mult": 1.0},
+    {"ladder_levels": 2, "ladder_gap_mult": 2.0, "ladder_size_mult": 2.0},
+    {"shock_pull_on_sweep": False},
+])
+def test_tournament_mode_switches_keep_invariants(overrides):
+    """Optional modes (quote ladder, no-pull-on-sweep) must not weaken any invariant:
+    the worst-case gate covers every resting level."""
+    from mm_agent.agent.config import MMConfig
+
+    mm = AdaptiveMarketMaker(cfg=MMConfig().with_(**overrides), risk=RiskConfig(max_position=20))
+    sim = Simulator(build("mixed_adversarial", 70_707, 1200), [mm], full_check_every=5)
+    res = sim.run()
+    tr = res.traces[mm.name]
+    assert max(abs(q) for q in tr.position) <= 20
+    assert all(not f.aggressor for f in tr.fills)
+    assert mm.telemetry.reconcile_mismatches == 0

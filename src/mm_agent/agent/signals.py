@@ -216,7 +216,7 @@ class ShockDetector:
     """Flags jumps: a mid move > z·sigma, or aggressive trades on one side sweeping
     ``sweep_ticks`` or more price ticks within a single tick (a multi-level sweep)."""
 
-    __slots__ = ("z", "sweep_ticks", "cooldown", "remaining", "count")
+    __slots__ = ("z", "sweep_ticks", "cooldown", "remaining", "count", "last_kind")
 
     def __init__(self, z: float, sweep_ticks: int, cooldown: int) -> None:
         self.z = z
@@ -224,6 +224,7 @@ class ShockDetector:
         self.cooldown = cooldown
         self.remaining = 0
         self.count = 0
+        self.last_kind = ""  # "jump" (mid moved > z·sigma) or "sweep" (multi-tick same-side sweep)
 
     @staticmethod
     def sweep_range(trades: tuple[Trade, ...]) -> int:
@@ -236,8 +237,11 @@ class ShockDetector:
         return best
 
     def update(self, dmid: float, sigma: float, trades: tuple[Trade, ...]) -> bool:
-        fired = abs(dmid) > self.z * sigma or (bool(trades) and self.sweep_range(trades) >= self.sweep_ticks)
+        jump = abs(dmid) > self.z * sigma
+        sweep = not jump and bool(trades) and self.sweep_range(trades) >= self.sweep_ticks
+        fired = jump or sweep
         if fired:
+            self.last_kind = "jump" if jump else "sweep"
             self.remaining = self.cooldown
             self.count += 1
         elif self.remaining > 0:

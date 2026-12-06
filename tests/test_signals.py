@@ -147,3 +147,12 @@ def test_toxicity_monotone_in_markout():
     a = ToxicityModel(-3, 1.2, 1.5, 2.0).score(0.3, 0.0, 1.0, 0.0)
     b = ToxicityModel(-3, 1.2, 1.5, 2.0).score(0.3, 3.0, 1.0, 0.0)
     assert b > a
+
+
+def test_shock_detector_classifies_jump_vs_sweep():
+    s = ShockDetector(z=5, sweep_ticks=4, cooldown=3)
+    s.update(10.0, 1.0, ())
+    assert s.last_kind == "jump"
+    sweep = (tr(100, 5, Side.SELL), tr(96, 5, Side.SELL))
+    s.update(0.0, 1.0, sweep)
+    assert s.last_kind == "sweep"

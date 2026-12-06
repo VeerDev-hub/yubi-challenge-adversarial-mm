@@ -53,3 +53,45 @@ def reconcile(
     cb, nb = diff_side(Side.BUY, bid[0], bid[1], bids, size_tol)
     ca, na = diff_side(Side.SELL, ask[0], ask[1], asks, size_tol)
     return cb + ca + nb + na
+
+
+def diff_levels(
+    side: Side,
+    targets: list[tuple[int, int]],
+    live: list[OwnOrder],
+    size_tol: float,
+) -> tuple[list[Action], list[Action]]:
+    """Multi-level version of :func:`diff_side`: keep any live order that matches a target
+    level's price with an acceptable size; cancel the rest; place what is missing."""
+    cancels: list[Action] = []
+    news: list[Action] = []
+    wanted = {px: sz for px, sz in targets if px is not None and sz > 0}
+    matched: set[int] = set()
+    for o in live:
+        sz = wanted.get(o.price)
+        ok = (
+            sz is not None
+            and o.price not in matched
+            and o.remaining <= sz
+            and o.remaining >= max(1, int(sz * (1.0 - size_tol)))
+        )
+        if ok:
+            matched.add(o.price)
+        else:
+            cancels.append(CancelOrder(o.order_id))
+    for px, sz in wanted.items():
+        if px not in matched:
+            news.append(NewOrder(side, px, sz, post_only=True, tag=side.name.lower()))
+    return cancels, news
+
+
+def reconcile_levels(
+    open_orders: tuple[OwnOrder, ...],
+    bids: list[tuple[int, int]],
+    asks: list[tuple[int, int]],
+    size_tol: float = 0.5,
+) -> list[Action]:
+    """Cancels first (both sides), then new orders, best level first."""
+    cb, nb = diff_levels(Side.BUY, bids, [o for o in open_orders if o.side is Side.BUY], size_tol)
+    ca, na = diff_levels(Side.SELL, asks, [o for o in open_orders if o.side is Side.SELL], size_tol)
+    return cb + ca + nb + na

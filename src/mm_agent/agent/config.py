@@ -63,8 +63,13 @@ class MMConfig:
     shock_cooldown: int = 8
     shock_spread_mult: float = 2.0
     shock_pull_ticks: int = 2  # ticks fully out of the market after a shock
+    shock_pull_on_sweep: bool = True  # False: a sweep only widens; only a mid jump pulls quotes
     # --- order management
     requote_size_tolerance: float = 0.5
+    # --- quote ladder: optional deeper level(s) that catch sweeps at a better price
+    ladder_levels: int = 1  # 1 = touch quote only
+    ladder_gap_mult: float = 1.0  # level-k gap = max(1, round(mult * half_spread)) ticks
+    ladder_size_mult: float = 1.0  # deeper-level size relative to the touch level
     # --- feature flags (used for ablation baselines)
     use_skew: bool = True
     use_toxicity: bool = True
